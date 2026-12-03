@@ -356,7 +356,13 @@ class AnalyzePipeline(Pipeline):
         self.workspace.dump_tables(self.experiment_set, self.filters)
 
         if self.upload_results:
-            ramble.uploader.upload_results(self.workspace.results)
+            ramble.uploader.upload_results(
+                self.workspace.filtered_results(
+                    summary_only=self.summary_only,
+                    fom_origin_types=self.fom_origin_types,
+                    serialize_software=True,
+                )
+            )
 
 
 class ArchivePipeline(Pipeline):
