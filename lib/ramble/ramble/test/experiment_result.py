@@ -58,6 +58,12 @@ def test_experiment_result_to_dict(mutable_mock_apps_repo):
     assert res_dict["RAMBLE_RAW_VARIABLES"]["test_var"] == "my_var"
     assert "RAMBLE_RAW_VARIABLES" in res_dict
 
+    # Mutating returned containers must not leak back into ExperimentResult
+    res_dict["RAMBLE_VARIABLES"]["test_var"] = "mutated"
+    res_dict["TAGS"].append("mutated_tag")
+    assert exp_res.variables["test_var"] == "my_var"
+    assert "mutated_tag" not in exp_res.tags
+
 
 def test_experiment_result_read_write_cache(tmpdir, experiment_result):
     """Test that the cache is written and read correctly"""

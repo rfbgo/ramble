@@ -6,6 +6,7 @@
 # option. This file may not be copied, modified, or distributed
 # except according to those terms.
 
+import copy
 import os
 from enum import Enum
 
@@ -132,7 +133,7 @@ class ExperimentResult:
         experiment_dir = app_inst.expander.experiment_run_dir
         cache_file = os.path.join(experiment_dir, self.cache_file_name)
 
-        out_dict = self.to_dict()
+        out_dict = self.to_dict(copy_values=False)
         out_dict[keywords.experiment_hash] = app_inst.experiment_hash
 
         software_key = ResultKeys.SOFTWARE
@@ -194,14 +195,12 @@ class ExperimentResult:
             for key, pkg_list in in_dict[software_key].items():
                 self.software[key] = [SoftwareInfo(**pkg_conf) for pkg_conf in pkg_list]
 
-    def to_dict(self):
+    def to_dict(self, copy_values=True):
         """Generate a dict for encoders (json, yaml) and uploaders.
 
         The generated dict preserves the existing serialized format
         so that previous result files work as expected.
         """
-        import copy
-
         output = {}
         for lookup_key, output_val in _OUTPUT_MAPPING.items():
             if lookup_key == "keys":
@@ -209,9 +208,20 @@ class ExperimentResult:
                     output.update(self.keys)
             else:
                 val = getattr(self, lookup_key, None)
-                if isinstance(val, (dict, list)):
-                    output[output_val] = copy.deepcopy(val)
+                if copy_values and isinstance(val, (dict, list)):
+                    output[output_val] = _clone_result_value(val)
                 else:
                     output[output_val] = val
 
         return output
+
+
+def _clone_result_value(val):
+    """Clone mutable containers without deep-copying immutable scalars or YAML marks."""
+    if isinstance(val, dict):
+        return {k: _clone_result_value(v) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_clone_result_value(v) for v in val]
+    if isinstance(val, (str, int, float, bool)) or val is None:
+        return val
+    return copy.deepcopy(val)
